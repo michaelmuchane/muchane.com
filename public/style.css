@@ -10,6 +10,8 @@
     --contact-pulse: 2400ms;
     --copy-note: 900ms; /* "Address copied" note timing — split from --contact-pulse when the pulse hold grew to 2400ms */
     --email-unfurl: 320ms;
+    --node-art-opacity: 0.24; /* L0 card watermark art, at rest (MUCHANECOM-8) */
+    --node-art-opacity-hover: 0.5; /* ...on hover, focus-visible and flagged */
 
     /* LAYOUT TUNABLES — gate 5 (no-scroll) retired 2026-08-12; approved design
        frame is 1440×1360 and L0 is allowed to scroll. Scale floor 0.9 (below
@@ -689,6 +691,100 @@ a.node:focus-visible .node__inner {
     margin-top: 6px;
 }
 
+/* NODE ART (MUCHANECOM-8): watermark behind the title and meta on the four
+   L0 cards. Absolutely positioned, so card boxes (which the orbit keyframes
+   are hard-coded to) never change. Scoped to .constellation-wrap so the
+   /workday sub-constellation is untouched. */
+.constellation-wrap .node__inner {
+    position: relative;
+    overflow: hidden;
+}
+
+.node__art {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: var(--node-art-opacity);
+    transition: opacity 0.2s ease-out;
+}
+
+.node__art ~ .node__title,
+.node__art ~ .node__meta,
+.node__art ~ .node__foot {
+    position: relative;
+}
+
+/* Dark halo keeps text legible where it crosses the art. */
+.node__art ~ .node__title,
+.node__art ~ .node__meta {
+    text-shadow: 0 0 2px #000, 0 0 4px #000, 0 0 7px #000, 0 0 11px #000;
+}
+
+.node__art-mark {
+    position: absolute;
+    top: 50%;
+    right: -6px;
+    transform: translateY(-50%);
+    height: var(--art-size);
+    width: auto;
+}
+
+svg.node__art-mark {
+    width: var(--art-size);
+    color: var(--accent-color);
+}
+
+.node__art--daas,
+.node__art--mc,
+.node__art--wd {
+    --art-size: 84px;
+}
+
+.node__art--edu {
+    --art-size: 84px;
+}
+
+.node__art--wd .node__art-mark {
+    right: -8px;
+}
+
+/* The Dub is a solid grey mass on a 143px card whose date line nearly spans
+   it: fade the art only across the date row so the arc and the W stay
+   obvious above and below it. */
+.node__art--wd {
+    -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(90deg, transparent 74%, #000 96%), linear-gradient(#000, #000);
+    -webkit-mask-size: 100% 54%, 100% 24%, 100% 22%;
+    -webkit-mask-position: top, 0 54%, bottom;
+    -webkit-mask-repeat: no-repeat;
+    mask-image: linear-gradient(#000, #000), linear-gradient(90deg, transparent 74%, #000 96%), linear-gradient(#000, #000);
+    mask-size: 100% 54%, 100% 24%, 100% 22%;
+    mask-position: top, 0 54%, bottom;
+    mask-repeat: no-repeat;
+}
+
+/* Education: the date line is wide, so the duel sits in the top corners,
+   clear of it. */
+.node__art-mark--wfu {
+    left: -14px;
+    right: auto;
+    top: 2px;
+    transform: none;
+    height: 62px;
+}
+
+.node__art-mark--bu {
+    right: 0;
+    top: 4px;
+    transform: none;
+    height: 46px;
+}
+
+.node__card:hover .node__art,
+.node__card:focus-visible .node__art,
+.node--flagged .node__art {
+    opacity: var(--node-art-opacity-hover);
+}
+
 /* TIMELINE SPINE + NARROW HERO (narrow-only; see the max-width:600px block) */
 .timeline-spine,
 .spine-era,
@@ -1346,7 +1442,8 @@ main.is-zooming {
         transition: none;
     }
 
-    .node__inner {
+    .node__inner,
+    .node__art {
         transition: none;
     }
 
@@ -1502,6 +1599,30 @@ main.is-zooming {
 
     .node__inner {
         padding: 16px 18px;
+    }
+
+    .node__art-mark {
+        height: calc(var(--art-size) - 8px);
+    }
+
+    svg.node__art-mark {
+        width: calc(var(--art-size) - 8px);
+    }
+
+    /* Narrow: text is left-aligned, so both marks live on the free right side. */
+    .node__art-mark--wfu {
+        left: auto;
+        right: 66px;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 56px;
+    }
+
+    .node__art-mark--bu {
+        right: 4px;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 42px;
     }
 
     .node__inner--center {
