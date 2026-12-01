@@ -90,7 +90,11 @@
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (REDUCED.matches) draw(t);
+        // Resizing a canvas clears it. Whenever the loop is not running (hidden
+        // tab, reduced motion, or init before the first frame) nothing else will
+        // repaint it, so paint one still frame here. This also gives a page
+        // opened in a background tab its stars immediately.
+        if (rafId === null) draw(t);
     }
 
     /* MOUSE PARALLAX — eased toward target, never applied raw. */
@@ -195,6 +199,16 @@
 
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', syncMotionMode);
+
+    // Back/forward cache restore: the viewport may have changed and the
+    // bitmap may have been dropped. Repaint synchronously so the first frame
+    // after restore is never blank, then re-apply the loop rules.
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        resize();
+        draw(t);
+        syncMotionMode();
+    });
 
     resize();
     syncMotionMode();
