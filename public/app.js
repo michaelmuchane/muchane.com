@@ -227,6 +227,15 @@ renderTelemetry(TELEMETRY);
 (function () {
     'use strict';
 
+    // Cache-busting token this script was loaded with (?v=<token>), read from
+    // its own <script src>. Null if it cannot be determined; the stale-tab
+    // check in loadPage then does nothing.
+    function tokenOf(url) {
+        var m = /[?&]v=([\w.-]+)/.exec(url || '');
+        return m ? m[1] : null;
+    }
+    var APP_TOKEN = document.currentScript ? tokenOf(document.currentScript.src) : null;
+
     var stage = document.getElementById('stage');
     if (!stage) return;
 
@@ -297,6 +306,16 @@ renderTelemetry(TELEMETRY);
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var main = doc.querySelector('main#stage');
         if (!main) throw new Error('no #stage in fetched page');
+        // This tab may have been open across a deploy. If the fetched HTML
+        // carries a different ?v= token than this running script, injecting
+        // it under the old renderer pairs new markup with old code. Throwing
+        // makes every caller fall back to a real navigation, which loads the
+        // new assets.
+        var sheet = doc.querySelector('link[rel="stylesheet"][href*="style.css"]');
+        var pageToken = sheet ? tokenOf(sheet.getAttribute('href')) : null;
+        if (APP_TOKEN && pageToken && pageToken !== APP_TOKEN) {
+            throw new Error('stale app: running ?v=' + APP_TOKEN + ', page ?v=' + pageToken);
+        }
         var data = {
             title: doc.title,
             mainHTML: main.innerHTML,

@@ -5,7 +5,7 @@
 //
 // Run: node scripts/validate-changelog.mjs
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -51,6 +51,30 @@ for (const [pageKey, pageDef] of Object.entries(pages)) {
 for (const [slug, entry] of Object.entries(entries)) {
   if (!pages[entry.page]) {
     fail(`entries["${slug}"].page "${entry.page}" is not a key in pages`);
+  }
+}
+
+// --- Reserved ids (MUCHANECOM-18) ---
+// app.js sets an entry card's DOM id to its slug. A slug equal to an id the
+// pages already use (e.g. the cursor-trail canvas) makes the card collide
+// with it; on Oct 1 that pinned a changelog card over the whole viewport.
+{
+  const root = join(__dirname, '..', 'public');
+  const reserved = new Set();
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (name.endsWith('.html')) {
+        for (const m of readFileSync(p, 'utf-8').matchAll(/\bid=["']([^"']+)["']/g)) reserved.add(m[1]);
+      } else if (name.endsWith('.js')) {
+        for (const m of readFileSync(p, 'utf-8').matchAll(/\.id\s*=\s*['"]([^'"]+)['"]/g)) reserved.add(m[1]);
+      }
+    }
+  };
+  walk(root);
+  for (const slug of Object.keys(entries)) {
+    if (reserved.has(slug)) fail(`entries["${slug}"] slug collides with an id already used by a page or script`);
   }
 }
 

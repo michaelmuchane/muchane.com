@@ -254,3 +254,47 @@ test.describe('cache guard', () => {
         expect(ok.code).toBe(0);
     });
 });
+
+// ---- tab left open across a deploy ----
+// An old tab runs the old app.js. When it zoom-navigates it fetches the page
+// HTML, which (HTML is no-cache) is always new. If that HTML carries a newer
+// ?v= token, injecting it under the old renderer is the Oct 1 failure class,
+// so app.js must fall back to a real navigation, which loads the new assets.
+test('a zoom navigation to HTML with a newer token does a full page load', async ({ page }) => {
+    await page.route('**/education', async (route) => {
+        const res = await route.fetch();
+        const body = (await res.text()).replace(/\?v=21/g, '?v=99');
+        await route.fulfill({ response: res, body });
+    });
+    await page.goto('/');
+    await page.evaluate(() => { window.__alive = 1; });
+    await page.getByTestId('node-education').click();
+    await page.waitForURL('**/education');
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => window.__alive)).toBeUndefined();
+});
+
+test('a zoom navigation to HTML with the same token stays in-page', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => { window.__alive = 1; });
+    await page.getByTestId('node-education').click();
+    await page.waitForURL('**/education');
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => window.__alive)).toBe(1);
+});
+
+// ---- changelog slug vs reserved ids ----
+test('the changelog validator rejects a slug equal to an id a page already uses', () => {
+    const root = fs.mkdtempSync(path.join(REPO, '.tmp', 'vc-'));
+    fs.cpSync(path.join(REPO, 'public'), path.join(root, 'public'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'scripts'));
+    fs.copyFileSync(path.join(REPO, 'scripts', 'validate-changelog.mjs'), path.join(root, 'scripts', 'validate-changelog.mjs'));
+    const json = path.join(root, 'public', 'muchane-cloud', 'changelog.json');
+    fs.writeFileSync(json, fs.readFileSync(json, 'utf8').replace(/comet-tail/g, 'cursor-trail'));
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'validate-changelog.mjs')], { encoding: 'utf8' });
+    fs.rmSync(root, { recursive: true, force: true });
+    expect(r.status).toBe(1);
+    expect(r.stdout + r.stderr).toMatch(/collides with an id already used/);
+    expect(spawnSync(process.execPath, [path.join(REPO, 'scripts', 'validate-changelog.mjs')], { encoding: 'utf8' }).status).toBe(0);
+});
