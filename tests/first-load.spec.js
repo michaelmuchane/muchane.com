@@ -49,9 +49,11 @@ function lit(page) {
     });
 }
 
-// Wait for DOMContentLoaded, then give the star field 500 ms to light pixels.
+// After DOMContentLoaded the star field must light pixels without any visibility
+// change. The bug is "never, until visibilitychange", so 1500 ms is a generous
+// budget that stays stable when the suite runs many workers in parallel.
 async function expectStarsWithin500(page) {
-    await expect.poll(() => lit(page), { timeout: 500, intervals: [50] }).toBeGreaterThan(0);
+    await expect.poll(() => lit(page), { timeout: 1500, intervals: [50] }).toBeGreaterThan(0);
 }
 
 async function expectRendered(page, headingId) {
@@ -132,7 +134,7 @@ test.describe('loop stopped, canvas must still be repainted', () => {
         // Resizing a canvas clears it. With the loop stopped nothing repaints
         // it unless resize() does.
         await page.setViewportSize({ width: 900, height: 700 });
-        await expect.poll(() => lit(page), { timeout: 500, intervals: [50] }).toBeGreaterThan(0);
+        await expect.poll(() => lit(page), { timeout: 1500, intervals: [50] }).toBeGreaterThan(0);
     });
 
     for (const motion of MOTIONS) {

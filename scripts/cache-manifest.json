@@ -1,7 +1,7 @@
 {
-  "token": "22",
+  "token": "23",
   "assets": {
-    "app.js": "031f6290925be7d619e645f09ebe09eb40381c84dda8b8d56ce29d4ea488313b",
+    "app.js": "7ba59717bf98da1b3408cd71fe8fab889b10bb6fa8b77c396b65c51f5264a544",
     "attribution.js": "7de83a6c3a12050d17caae4380b11cd037dc0ba53bf82fca13006b13ca6ae5a4",
     "cursor-trail.js": "7329dc5cf7360982030121bc36191cc8b12131c36db10c4e9c983d4b0bc59d87",
     "muchane-cloud/changelog.json": "9327b0f5721fba7192aa5faa286dfdb8f899f1ebb373efb9b3b1d9c03604e312",
@@ -9,6 +9,7 @@
     "style.css": "30b88b889da76b6d48a4cd188fafa3fa04ea2bddaf55dafecc7523bf3e3928d8"
   },
   "media": {
+    "favicon.svg": "55d15a5a76e72c5e8c3697c9ff3b01e029d42cb57086b017ad3589c53a370a21",
     "media/alignment-approval-gate.webp": "921e6650b2618e643fb96c00205fe8fdabf125af28b2d823645b41885c7043e5",
     "media/brand/bu-rhett.svg": "56c10032bfac24d149adfc697a8da68e23852bffab418aec439245210251d4ca",
     "media/brand/wfu-demon-deacon.png": "a38c5b26f603acd2660f9fcff0dcf9a5d247584e56a3b64cf3cdafb5777192e9",
