@@ -1,0 +1,24 @@
+{
+  "token": "21",
+  "assets": {
+    "app.js": "c778aa0f4cc4ac02d5f1ec90befe05e22d451f7fd1adb6cf1fca92c001ebe6c3",
+    "attribution.js": "7de83a6c3a12050d17caae4380b11cd037dc0ba53bf82fca13006b13ca6ae5a4",
+    "cursor-trail.js": "7329dc5cf7360982030121bc36191cc8b12131c36db10c4e9c983d4b0bc59d87",
+    "muchane-cloud/changelog.json": "9327b0f5721fba7192aa5faa286dfdb8f899f1ebb373efb9b3b1d9c03604e312",
+    "starfield.js": "7b91b25548a5ab9616059a710d8f5e4e854856cd5dd290c462d4a49b338060cb",
+    "style.css": "30b88b889da76b6d48a4cd188fafa3fa04ea2bddaf55dafecc7523bf3e3928d8"
+  },
+  "media": {
+    "media/alignment-approval-gate.webp": "921e6650b2618e643fb96c00205fe8fdabf125af28b2d823645b41885c7043e5",
+    "media/brand/bu-rhett.svg": "56c10032bfac24d149adfc697a8da68e23852bffab418aec439245210251d4ca",
+    "media/brand/wfu-demon-deacon.png": "a38c5b26f603acd2660f9fcff0dcf9a5d247584e56a3b64cf3cdafb5777192e9",
+    "media/brand/workday-dub.png": "6681aeff974c55af480f965a8cf036f5891ecad674a16e2747798aae1198bca6",
+    "media/companies-surface.webp": "000a2efcab7344dc0dc3e1e37e3df0319e168e81a22e6bcbb1a37a5ce0eae153",
+    "media/dual-path-network.webp": "5811861166d2b273fbfe7c8c6d458aa7528ce9f713da39a51c7a69b6a48997ef",
+    "media/jobs-triage.webp": "e946a3252ff8c8a8b59bfb981425f15c658bbf6a41fa77e8077423d0df12161a",
+    "media/mentor-conversion-funnel.webp": "8f9ec82cd6600327ba67aa53ad79f951511a5146450ec0569ce419927307c423",
+    "media/rest-api-service-map.webp": "3c5b4c679abe8b2649e51568a569ae7d2cdd1dd8e5177bde48e472f6c3eb8e3f",
+    "media/sensor-evaluation-v0.webp": "be390c586407b7547c6dee70a3b659158ab9ac612538ca4475776896fd7caec7",
+    "media/tailoring-pipeline.webp": "9c159aeae6687c558638a5fe80063ddf913f3253b722b203c46c905cb5a56ab0"
+  }
+}

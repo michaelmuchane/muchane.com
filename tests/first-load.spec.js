@@ -159,3 +159,98 @@ test.describe('loop stopped, canvas must still be repainted', () => {
         });
     }
 });
+
+// ---- cache-busting guard (scripts/check-cache-token.mjs) ----
+// The first test runs the guard on the real tree. The rest run it on a copy
+// with one deliberate mistake each, so the guard cannot pass vacuously. Copies
+// live under .tmp/ (gitignored, inside the repo).
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const REPO = path.resolve(__dirname, '..');
+
+function runGuard(root, args = []) {
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'check-cache-token.mjs'), ...args], { encoding: 'utf8' });
+    return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+}
+
+function copyTree() {
+    const root = fs.mkdtempSync(path.join(REPO, '.tmp', 'guard-'));
+    fs.cpSync(path.join(REPO, 'public'), path.join(root, 'public'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'scripts'));
+    for (const f of ['check-cache-token.mjs', 'cache-manifest.json']) {
+        fs.copyFileSync(path.join(REPO, 'scripts', f), path.join(root, 'scripts', f));
+    }
+    return root;
+}
+
+function allFiles(dir, ext) {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+        d.isDirectory() ? allFiles(path.join(dir, d.name), ext) : d.name.endsWith(ext) ? [path.join(dir, d.name)] : []);
+}
+
+test.describe('cache guard', () => {
+    test('the real tree passes: one token, nothing changed without a bump', () => {
+        const r = runGuard(REPO);
+        expect(r.out).toContain('Cache guard OK');
+        expect(r.code).toBe(0);
+    });
+
+    test('fails when one page references a different token', () => {
+        const root = copyTree();
+        const f = path.join(root, 'public', 'education', 'index.html');
+        fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('/style.css?v=', '/style.css?v=99'));
+        const r = runGuard(root);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/more than one \?v= token/);
+    });
+
+    test('fails when a local asset has no token', () => {
+        const root = copyTree();
+        const f = path.join(root, 'public', 'education', 'index.html');
+        fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\/starfield\.js\?v=\w+/, '/starfield.js'));
+        const r = runGuard(root);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/without \?v=/);
+    });
+
+    test('fails when a versioned asset changes and the token does not', () => {
+        const root = copyTree();
+        fs.appendFileSync(path.join(root, 'public', 'style.css'), '\n/* edit */\n');
+        const r = runGuard(root);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/style\.css changed but the token is still/);
+    });
+
+    test('refuses --record when an asset changed at the same token', () => {
+        const root = copyTree();
+        fs.appendFileSync(path.join(root, 'public', 'style.css'), '\n/* edit */\n');
+        const r = runGuard(root, ['--record']);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/Refusing to record/);
+    });
+
+    test('fails when a media file changes in place', () => {
+        const root = copyTree();
+        const media = allFiles(path.join(root, 'public', 'media'), '')[0];
+        fs.appendFileSync(media, 'x');
+        const r = runGuard(root);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/changed in place/);
+    });
+
+    test('a bump everywhere needs --record, then passes', () => {
+        const root = copyTree();
+        fs.appendFileSync(path.join(root, 'public', 'style.css'), '\n/* edit */\n');
+        for (const f of [...allFiles(path.join(root, 'public'), '.html'), path.join(root, 'public', 'app.js')]) {
+            fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\?v=21/g, '?v=22'));
+        }
+        const stale = runGuard(root);
+        expect(stale.code).toBe(1);
+        expect(stale.out).toMatch(/manifest records \?v=21/);
+        expect(runGuard(root, ['--record']).code).toBe(0);
+        const ok = runGuard(root);
+        expect(ok.out).toContain('Cache guard OK: ?v=22');
+        expect(ok.code).toBe(0);
+    });
+});
