@@ -15,7 +15,7 @@
 //   4. the sha256 of each versioned asset matches scripts/cache-manifest.json
 //      unless the token changed since the manifest was recorded, and the
 //      manifest is re-recorded whenever the token changes;
-//   5. files under public/media/ are unversioned, so they must never change in
+//   5. files under public/media/ and the favicon are unversioned, so they must never change in
 //      place: a changed file must be renamed (new URL), a new or removed file
 //      needs --record.
 // The manifest lives in scripts/ so it is never served (CLAUDE.md commandment
@@ -71,15 +71,25 @@ if (tokens.length > 1) {
 }
 const token = tokens[0];
 
-// --- every local stylesheet / script / changelog fetch has a token ---
-const LOCAL_TAG = /<(?:link\b[^>]*\brel=["']stylesheet["'][^>]*\bhref|script\b[^>]*\bsrc)=["']([^"']+)["']/gi;
+// --- every local stylesheet / script / preload and the changelog fetch has a token ---
+// Tags are parsed attribute by attribute, so attribute order, quote style and
+// data-href lookalikes do not matter.
+const TAG = /<(link|script)\b[^>]*>/gi;
+const ATTR = /(?<![\w-])(rel|href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/gi;
+const isRemote = (u) => /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(u) || /^[a-z][a-z0-9+.-]*:/i.test(u);
 for (const f of htmlFiles) {
   const src = readFileSync(f, 'utf8');
-  let m;
-  while ((m = LOCAL_TAG.exec(src)) !== null) {
-    const u = m[1];
-    if (/^(?:[a-z]+:)?\/\//i.test(u)) continue; // remote: not our concern here
-    if (!/\?v=[\w.-]+$/.test(u)) fail(`${rel(f)}: local asset without ?v=: ${u}`);
+  let t;
+  while ((t = TAG.exec(src)) !== null) {
+    const attrs = {};
+    let a;
+    ATTR.lastIndex = 0;
+    while ((a = ATTR.exec(t[0])) !== null) attrs[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4];
+    let url = null;
+    if (t[1].toLowerCase() === 'script') url = attrs.src;
+    else if (/\b(stylesheet|preload|modulepreload|prefetch)\b/i.test(attrs.rel || '')) url = attrs.href;
+    if (!url || isRemote(url)) continue;
+    if (!/\?v=[\w.-]+$/.test(url)) fail(`${rel(f)}: local asset without ?v=: ${url}`);
   }
 }
 for (const f of jsFiles) {
@@ -89,6 +99,10 @@ for (const f of jsFiles) {
   while ((m = re.exec(src)) !== null) {
     if (!/\?v=[\w.-]+$/.test(m[1])) fail(`${rel(f)}: changelog.json fetch without ?v=: ${m[1]}`);
   }
+}
+// CSS must not pull in other local CSS: an @import would bypass the token.
+for (const f of files.filter((x) => x.endsWith('.css'))) {
+  if (/@import\b/.test(readFileSync(f, 'utf8'))) fail(`${rel(f)}: @import is not allowed; link the stylesheet with a ?v= token instead`);
 }
 
 // --- page parity ---
@@ -109,7 +123,11 @@ for (const a of versioned) {
   if (!existsSync(join(PUBLIC, a))) fail(`versioned asset referenced but missing: ${a}`);
 }
 const mediaDir = join(PUBLIC, 'media');
-const media = existsSync(mediaDir) ? walk(mediaDir).map(rel).sort() : [];
+// Unversioned served assets: everything under media/ plus the favicon.
+const media = [
+  ...(existsSync(mediaDir) ? walk(mediaDir).map(rel) : []),
+  ...(existsSync(join(PUBLIC, 'favicon.svg')) ? ['favicon.svg'] : []),
+].sort();
 
 const current = {
   token,
@@ -129,6 +147,11 @@ if (RECORD) {
   }
   if (manifest) {
     const sameToken = manifest.token === current.token;
+    const a = Number(manifest.token), b = Number(current.token);
+    if (!sameToken && Number.isFinite(a) && Number.isFinite(b) && b <= a) {
+      console.error(`Refusing to record: ?v=${current.token} is not newer than the recorded ?v=${manifest.token}. A reused token can serve stale cached content; use a higher one.`);
+      process.exit(1);
+    }
     if (sameToken) {
       const changed = Object.keys(current.assets).filter((a) => manifest.assets[a] && manifest.assets[a] !== current.assets[a]);
       if (changed.length) {

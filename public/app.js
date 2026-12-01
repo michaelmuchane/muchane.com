@@ -236,6 +236,16 @@ renderTelemetry(TELEMETRY);
     }
     var APP_TOKEN = document.currentScript ? tokenOf(document.currentScript.src) : null;
 
+    // Fall back to a real page load. On back/forward the browser has already
+    // committed the URL, and assigning location.href to the URL you are on
+    // with a #fragment only scrolls: the old page would stay on screen under
+    // the new address. In that case reload instead.
+    function hardNavigate(url) {
+        var dest = new URL(url, location.href);
+        if (dest.href === location.href) location.reload();
+        else location.href = dest.href;
+    }
+
     var stage = document.getElementById('stage');
     if (!stage) return;
 
@@ -869,7 +879,7 @@ renderTelemetry(TELEMETRY);
             try {
                 data = await loadPage(path);
             } catch (e) {
-                if (gen === navGen) location.href = url;
+                if (gen === navGen) hardNavigate(url);
                 return;
             }
             if (gen !== navGen) return;
@@ -955,7 +965,7 @@ renderTelemetry(TELEMETRY);
             try {
                 data = await loadPage(url);
             } catch (e) {
-                if (gen === navGen) location.href = url;
+                if (gen === navGen) hardNavigate(url);
                 return;
             }
             if (gen !== navGen) return;
@@ -1047,7 +1057,7 @@ renderTelemetry(TELEMETRY);
             await Promise.all([loadPage(parentUrl), loadPage(childUrl)]);
         } catch (e) {
             console.warn('chainZoom: prefetch failed for "' + childUrl + '", falling back to hard navigation', e);
-            location.href = childUrl;
+            hardNavigate(childUrl);
             return;
         }
 
@@ -1061,7 +1071,7 @@ renderTelemetry(TELEMETRY);
         var origin2 = stage.querySelector('a[href="' + childUrl + '"], a[href^="' + childUrl + '#"]');
         if (!origin2) {
             console.warn('chainZoom: no origin anchor for "' + childUrl + '" on ' + parentUrl + ', falling back to hard navigation');
-            location.href = childUrl;
+            hardNavigate(childUrl);
             return;
         }
 
@@ -1176,7 +1186,7 @@ renderTelemetry(TELEMETRY);
             } else {
                 loadPage('/').then(function (data) {  // depth >= 2: the popstate multi-level recipe below, plus push
                     finalizeIn('/', data, true);
-                }).catch(function () { location.href = '/'; });
+                }).catch(function () { hardNavigate('/'); });
             }
         }
     });
@@ -1208,7 +1218,7 @@ renderTelemetry(TELEMETRY);
                 inflight = false;
             }).catch(function () {
                 inflight = false;
-                location.href = target;
+                hardNavigate(target);
             });
             return;
         }
@@ -1225,7 +1235,7 @@ renderTelemetry(TELEMETRY);
                 loadPage(target).then(function (data) {
                     finalizeIn(target, data, false);
                 }).catch(function () {
-                    location.href = target;
+                    hardNavigate(target);
                 });
             }
         } else {
@@ -1234,7 +1244,7 @@ renderTelemetry(TELEMETRY);
             loadPage(target).then(function (data) {
                 finalizeIn(target, data, false);
             }).catch(function () {
-                location.href = target;
+                hardNavigate(target);
             });
         }
     });

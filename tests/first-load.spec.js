@@ -177,8 +177,20 @@ function runGuard(root, args = []) {
     return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
+const tmpRoots = [];
+function tmpRoot(prefix) {
+    // .tmp/ is gitignored, so it does not exist on a fresh clone.
+    fs.mkdirSync(path.join(REPO, '.tmp'), { recursive: true });
+    const root = fs.mkdtempSync(path.join(REPO, '.tmp', prefix));
+    tmpRoots.push(root);
+    return root;
+}
+test.afterAll(() => {
+    for (const r of tmpRoots) fs.rmSync(r, { recursive: true, force: true });
+});
+
 function copyTree() {
-    const root = fs.mkdtempSync(path.join(REPO, '.tmp', 'guard-'));
+    const root = tmpRoot('guard-');
     fs.cpSync(path.join(REPO, 'public'), path.join(root, 'public'), { recursive: true });
     fs.mkdirSync(path.join(root, 'scripts'));
     for (const f of ['check-cache-token.mjs', 'cache-manifest.json']) {
@@ -202,7 +214,7 @@ test.describe('cache guard', () => {
     test('fails when one page references a different token', () => {
         const root = copyTree();
         const f = path.join(root, 'public', 'education', 'index.html');
-        fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('/style.css?v=', '/style.css?v=99'));
+        fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(`/style.css?v=${TOKEN}`, `/style.css?v=${NEXT}`));
         const r = runGuard(root);
         expect(r.code).toBe(1);
         expect(r.out).toMatch(/more than one \?v= token/);
@@ -215,6 +227,34 @@ test.describe('cache guard', () => {
         const r = runGuard(root);
         expect(r.code).toBe(1);
         expect(r.out).toMatch(/without \?v=/);
+    });
+
+    test('fails on an unversioned stylesheet even when href comes before rel', () => {
+        const root = copyTree();
+        const f = path.join(root, 'public', 'education', 'index.html');
+        fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/<link rel="stylesheet" href="\/style\.css\?v=[\w.-]+">/, '<link href="/style.css" rel="stylesheet">'));
+        const r = runGuard(root);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/local asset without \?v=: \/style\.css/);
+    });
+
+    test('refuses --record with a token that is not newer', () => {
+        const root = copyTree();
+        fs.appendFileSync(path.join(root, 'public', 'style.css'), '\n/* edit */\n');
+        for (const f of [...allFiles(path.join(root, 'public'), '.html'), path.join(root, 'public', 'app.js')]) {
+            fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(new RegExp('\\?v=' + TOKEN, 'g'), '?v=1'));
+        }
+        const r = runGuard(root, ['--record']);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/not newer than the recorded/);
+    });
+
+    test('a changed favicon is treated as an unversioned in-place change', () => {
+        const root = copyTree();
+        fs.appendFileSync(path.join(root, 'public', 'favicon.svg'), '<!-- x -->');
+        const r = runGuard(root);
+        expect(r.code).toBe(1);
+        expect(r.out).toMatch(/favicon\.svg changed in place/);
     });
 
     test('fails when a versioned asset changes and the token does not', () => {
@@ -289,7 +329,7 @@ test('a zoom navigation to HTML with the same token stays in-page', async ({ pag
 
 // ---- changelog slug vs reserved ids ----
 test('the changelog validator rejects a slug equal to an id a page already uses', () => {
-    const root = fs.mkdtempSync(path.join(REPO, '.tmp', 'vc-'));
+    const root = tmpRoot('vc-');
     fs.cpSync(path.join(REPO, 'public'), path.join(root, 'public'), { recursive: true });
     fs.mkdirSync(path.join(root, 'scripts'));
     fs.copyFileSync(path.join(REPO, 'scripts', 'validate-changelog.mjs'), path.join(root, 'scripts', 'validate-changelog.mjs'));
@@ -300,4 +340,25 @@ test('the changelog validator rejects a slug equal to an id a page already uses'
     expect(r.status).toBe(1);
     expect(r.stdout + r.stderr).toMatch(/collides with an id already used/);
     expect(spawnSync(process.execPath, [path.join(REPO, 'scripts', 'validate-changelog.mjs')], { encoding: 'utf8' }).status).toBe(0);
+});
+
+test('Back to a #hash URL after a deploy reloads instead of only scrolling', async ({ page }) => {
+    await page.route('**/education', async (route) => {
+        const res = await route.fetch();
+        const body = (await res.text()).replace(new RegExp('\\?v=' + TOKEN, 'g'), '?v=' + NEXT);
+        await route.fulfill({ response: res, body });
+    });
+    await page.goto('/');
+    // History: /education#frag, then /. Going back lands on a hashed URL the
+    // browser has already committed, so a plain location.href = same-url only scrolls.
+    await page.evaluate(() => {
+        history.pushState({ via: 'load', depth: 1 }, '', '/education#frag');
+        history.pushState({ via: 'load', depth: 0 }, '', '/');
+        window.__alive = 1;
+    });
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => location.pathname + location.hash)).toBe('/education#frag');
+    expect(await page.evaluate(() => window.__alive)).toBeUndefined();
 });
