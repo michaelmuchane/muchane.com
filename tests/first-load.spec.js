@@ -168,6 +168,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const REPO = path.resolve(__dirname, '..');
+// The token currently recorded in the manifest, so these tests survive bumps.
+const TOKEN = JSON.parse(fs.readFileSync(path.join(REPO, 'scripts', 'cache-manifest.json'), 'utf8')).token;
+const NEXT = String(Number(TOKEN) + 1);
 
 function runGuard(root, args = []) {
     const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'check-cache-token.mjs'), ...args], { encoding: 'utf8' });
@@ -243,14 +246,14 @@ test.describe('cache guard', () => {
         const root = copyTree();
         fs.appendFileSync(path.join(root, 'public', 'style.css'), '\n/* edit */\n');
         for (const f of [...allFiles(path.join(root, 'public'), '.html'), path.join(root, 'public', 'app.js')]) {
-            fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\?v=21/g, '?v=22'));
+            fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(new RegExp('\\?v=' + TOKEN, 'g'), '?v=' + NEXT));
         }
         const stale = runGuard(root);
         expect(stale.code).toBe(1);
-        expect(stale.out).toMatch(/manifest records \?v=21/);
+        expect(stale.out).toContain(`manifest records ?v=${TOKEN}`);
         expect(runGuard(root, ['--record']).code).toBe(0);
         const ok = runGuard(root);
-        expect(ok.out).toContain('Cache guard OK: ?v=22');
+        expect(ok.out).toContain(`Cache guard OK: ?v=${NEXT}`);
         expect(ok.code).toBe(0);
     });
 });
@@ -263,7 +266,7 @@ test.describe('cache guard', () => {
 test('a zoom navigation to HTML with a newer token does a full page load', async ({ page }) => {
     await page.route('**/education', async (route) => {
         const res = await route.fetch();
-        const body = (await res.text()).replace(/\?v=21/g, '?v=99');
+        const body = (await res.text()).replace(new RegExp('\\?v=' + TOKEN, 'g'), '?v=' + NEXT);
         await route.fulfill({ response: res, body });
     });
     await page.goto('/');

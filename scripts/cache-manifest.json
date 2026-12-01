@@ -1,11 +1,11 @@
 {
-  "token": "21",
+  "token": "22",
   "assets": {
-    "app.js": "c778aa0f4cc4ac02d5f1ec90befe05e22d451f7fd1adb6cf1fca92c001ebe6c3",
+    "app.js": "031f6290925be7d619e645f09ebe09eb40381c84dda8b8d56ce29d4ea488313b",
     "attribution.js": "7de83a6c3a12050d17caae4380b11cd037dc0ba53bf82fca13006b13ca6ae5a4",
     "cursor-trail.js": "7329dc5cf7360982030121bc36191cc8b12131c36db10c4e9c983d4b0bc59d87",
     "muchane-cloud/changelog.json": "9327b0f5721fba7192aa5faa286dfdb8f899f1ebb373efb9b3b1d9c03604e312",
-    "starfield.js": "7b91b25548a5ab9616059a710d8f5e4e854856cd5dd290c462d4a49b338060cb",
+    "starfield.js": "d69936e0d9567d7a97d4c8f7a81958f67b066b8cf5d466cc27553f5851729dff",
     "style.css": "30b88b889da76b6d48a4cd188fafa3fa04ea2bddaf55dafecc7523bf3e3928d8"
   },
   "media": {
