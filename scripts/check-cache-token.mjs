@@ -70,6 +70,9 @@ if (tokens.length > 1) {
   fail(`more than one ?v= token in use: ${tokens.join(', ')}`);
 }
 const token = tokens[0];
+for (const t of tokens) {
+  if (!/^\d+$/.test(t)) fail(`token ?v=${t} is not a plain integer; the convention is ?v=<N> and a higher N on every bump`);
+}
 
 // --- every local stylesheet / script / preload and the changelog fetch has a token ---
 // Tags are parsed attribute by attribute, so attribute order, quote style and
@@ -148,7 +151,7 @@ if (RECORD) {
   if (manifest) {
     const sameToken = manifest.token === current.token;
     const a = Number(manifest.token), b = Number(current.token);
-    if (!sameToken && Number.isFinite(a) && Number.isFinite(b) && b <= a) {
+    if (!sameToken && b <= a) {
       console.error(`Refusing to record: ?v=${current.token} is not newer than the recorded ?v=${manifest.token}. A reused token can serve stale cached content; use a higher one.`);
       process.exit(1);
     }

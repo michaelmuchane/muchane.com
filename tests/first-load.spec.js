@@ -52,7 +52,7 @@ function lit(page) {
 // After DOMContentLoaded the star field must light pixels without any visibility
 // change. The bug is "never, until visibilitychange", so 1500 ms is a generous
 // budget that stays stable when the suite runs many workers in parallel.
-async function expectStarsWithin500(page) {
+async function expectStarsLit(page) {
     await expect.poll(() => lit(page), { timeout: 1500, intervals: [50] }).toBeGreaterThan(0);
 }
 
@@ -91,7 +91,7 @@ for (const vp of VIEWPORTS) {
 
                 test(`cold visit ${path} renders styled, readable, with stars`, async ({ page }) => {
                     await page.goto(path, { waitUntil: 'domcontentloaded' });
-                    await expectStarsWithin500(page);
+                    await expectStarsLit(page);
                     await expectRendered(page, headingId);
                 });
 
@@ -99,7 +99,7 @@ for (const vp of VIEWPORTS) {
                     await hideAtLoad(page);
                     await page.goto(path, { waitUntil: 'domcontentloaded' });
                     expect(await page.evaluate(() => document.hidden)).toBe(true);
-                    await expectStarsWithin500(page);
+                    await expectStarsLit(page);
                     await expectRendered(page, headingId);
                 });
             }
@@ -107,7 +107,7 @@ for (const vp of VIEWPORTS) {
             test('via /r/ lands styled, strips ?r=, with stars', async ({ page }) => {
                 await mockResumeRedirect(page);
                 await page.goto(`/r/${CODE}`, { waitUntil: 'domcontentloaded' });
-                await expectStarsWithin500(page);
+                await expectStarsLit(page);
                 await expectRendered(page, 'page-heading');
                 expect(await page.evaluate(() => location.search)).toBe('');
                 expect(await page.evaluate(() => location.pathname)).toBe('/muchane-cloud');
@@ -118,7 +118,7 @@ for (const vp of VIEWPORTS) {
                 await mockResumeRedirect(page);
                 await page.goto(`/r/${CODE}`, { waitUntil: 'domcontentloaded' });
                 expect(await page.evaluate(() => document.hidden)).toBe(true);
-                await expectStarsWithin500(page);
+                await expectStarsLit(page);
                 await expectRendered(page, 'page-heading');
                 expect(await page.evaluate(() => location.search)).toBe('');
             });
@@ -130,7 +130,7 @@ test.describe('loop stopped, canvas must still be repainted', () => {
     test('resizing a hidden page repaints the stars', async ({ page }) => {
         await hideAtLoad(page);
         await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await expectStarsWithin500(page);
+        await expectStarsLit(page);
         // Resizing a canvas clears it. With the loop stopped nothing repaints
         // it unless resize() does.
         await page.setViewportSize({ width: 900, height: 700 });
@@ -302,7 +302,8 @@ test.describe('cache guard', () => {
 
 // ---- tab left open across a deploy ----
 // An old tab runs the old app.js. When it zoom-navigates it fetches the page
-// HTML, which (HTML is no-cache) is always new. If that HTML carries a newer
+// HTML, which is new once the origin sends Cache-Control: no-cache for HTML
+// (pending on the VPS; see DECISIONS.md). If that HTML carries a newer
 // ?v= token, injecting it under the old renderer is the Oct 1 failure class,
 // so app.js must fall back to a real navigation, which loads the new assets.
 test('a zoom navigation to HTML with a newer token does a full page load', async ({ page }) => {
